@@ -19,7 +19,7 @@ const ROLES = {
     SPEC: '1347288108680478780'
 };
 const HISTORY_CHANNEL_ID = '1347289406712713258';
-const maps = ["Dust2", "Mirage", "Inferno", "Overpass", "Nuke", "Vertigo", "Ancient", "Anubis", "Train"];
+const maps = ["Dust2", "Mirage", "Inferno", "Overpass", "Nuke", "Vertigo", "Ancient", "Anubis", "Train", "Cache", "Cobble"];
 const activeMatches = new Map();
 const signups = new Map();
 const commands = [
@@ -81,7 +81,7 @@ client.on('interactionCreate', async interaction => {
             case 'sortear':
                 await handleSortear(interaction, guild, user);
                 break;
-                
+
             case 'capitao':
                 await handleCapitao(interaction, guild, user);
                 break;
@@ -178,27 +178,6 @@ async function handleSortear(interaction, guild, user) {
     signups.delete(guild.id);
     await startAutoMatch(interaction, players);
 }
-
-async function startAutoMatch(interaction, players) {
-    const shuffled = shuffleArray(players);
-    
-    let playing, specs;
-    if (shuffled.length > 10) {
-        playing = shuffled.slice(0, 10);
-        specs = shuffled.slice(10);
-    } else {
-        playing = shuffled;
-        specs = [];
-    }
-    
-    const mid = Math.ceil(playing.length / 2);
-    const team1 = playing.slice(0, mid);
-    const team2 = playing.slice(mid);
-    
-    await setupMatch(interaction, team1, team2, specs, 'Sorteio');
-    await interaction.reply("🎲 Times sorteados com sucesso!");
-}
-
 async function handleCapitao(interaction, guild, user) {
     const signup = signups.get(guild.id);
     if (!signup) return interaction.reply('❌ Nenhum sorteio em andamento!');
@@ -214,11 +193,11 @@ async function handleCapitao(interaction, guild, user) {
 async function handleFinalizar(interaction, guild, user) {
     const match = activeMatches.get(guild.id);
     if (!match) return interaction.reply('❌ Nenhuma partida ativa!');
-    
-    const isAuthorized = user.id === match.initiator || 
+
+    const isAuthorized = user.id === match.initiator ||
                        match.captains.includes(user.id);
     if (!isAuthorized) return interaction.reply('❌ Apenas o iniciador ou capitães podem finalizar!');
-    
+
     await finalizeMatch(interaction, match);
 }
 
