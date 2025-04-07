@@ -21,6 +21,7 @@ const ROLES = {
 const HISTORY_CHANNEL_ID = '1347289406712713258';
 const maps = ["Dust2", "Mirage", "Inferno", "Overpass", "Nuke", "Vertigo", "Ancient", "Anubis", "Train", "Cache", "Cobble"];
 const activeMatches = new Map();
+let activeSort = false
 const signups = new Map();
 const commands = [
     new SlashCommandBuilder()
@@ -35,18 +36,18 @@ const commands = [
         .setName('capitao')
         .setDescription('Inicia escolha por capitães (exige 10 jogadores)')
         .setDMPermission(false),
-    new SlashCommandBuilder()
-        .setName('finalizar')
-        .setDescription('Finaliza uma partida em andamento')
-        .addSubcommand(subcommand =>
-            subcommand
-                .setName('azul')
-                .setDescription('Declara o Time Azul como vencedor'))
-        .addSubcommand(subcommand =>
-            subcommand
-                .setName('vermelho')
-                .setDescription('Declara o Time Vermelho como vencedor'))
-        .setDMPermission(false)
+    // new SlashCommandBuilder()
+    //     .setName('finalizar')
+    //     .setDescription('Finaliza uma partida em andamento')
+    //     .addSubcommand(subcommand =>
+    //         subcommand
+    //             .setName('azul')
+    //             .setDescription('Declara o Time Azul como vencedor'))
+    //     .addSubcommand(subcommand =>
+    //         subcommand
+    //             .setName('vermelho')
+    //             .setDescription('Declara o Time Vermelho como vencedor'))
+    //     .setDMPermission(false)
 ].map(command => command.toJSON());
 const rest = new REST({ version: '10' }).setToken(token);
 
@@ -86,9 +87,9 @@ client.on('interactionCreate', async interaction => {
                 await handleCapitao(interaction, guild, user);
                 break;
                 
-            case 'finalizar':
-                await handleFinalizar(interaction, guild, user);
-                break;
+            // case 'finalizar':
+            //     await handleFinalizar(interaction, guild, user);
+            //     break;
         }
     } catch (error) {
         console.error('Erro:', error);
@@ -99,7 +100,7 @@ client.on('interactionCreate', async interaction => {
 client.on('messageReactionAdd', async (reaction, user) => {
     if (user.bot) return; 
 
-    console.log(`👍 Reação detectada! Usuário: ${user.username}, Emoji: ${reaction.emoji.name}`); // LOG REACAO
+    // console.log(`👍 Reação detectada! Usuário: ${user.username}, Emoji: ${reaction.emoji.name}`); // LOG REACAO
 
     const signup = signups.get(reaction.message.guild.id);
     if (!signup) {
@@ -142,15 +143,16 @@ client.on('messageCreate', async message => {
 });
 
 async function handleSorteio(interaction, guild) {
-    if (activeMatches.has(guild.id)) {
-        return interaction.reply('❌ Já existe uma partida em andamento!');
+    if (activeSort == true) {
+        return interaction.reply('❌ Já existe um sorteio em andamento!');
     }
-    
+
     const reply = await interaction.reply({
-        content: "🎮 **Sorteio Iniciado!**\nReaja com ✅ para participar!\n\n" +
-                "Após as inscrições, use:\n" +
-                "`/sortear` - Sorteio automático rápido\n" +
-                "`/capitao` - Escolha manual com capitães (10 jogadores)",
+        content: "🎮 **Sorteio Iniciado - @everyone!**\nReaja com ✅ para participar!\n\n" +
+                 "Após as inscrições, use:\n" +
+                 "`/sortear` - Sorteio automático rápido\n" +
+                 "`/capitao` - Escolha manual com capitães (10 jogadores)",
+        allowedMentions: { parse: ['everyone'] },
         fetchReply: true
     });
 
@@ -161,12 +163,13 @@ async function handleSorteio(interaction, guild) {
     });
 
     await reply.react("✅");
+    activeSort = true
 }
 
 async function handleSortear(interaction, guild, user) {
     const signup = signups.get(guild.id);
     if (!signup) return interaction.reply('❌ Nenhum sorteio em andamento!');
-    if (signup.initiator !== user.id) return interaction.reply('❌ Apenas quem iniciou o sorteio pode usar este comando!');
+    // if (signup.initiator !== user.id) return interaction.reply('❌ Apenas quem iniciou o sorteio pode usar este comando!');
     
     const players = Array.from(signup.players);
     console.log(`DEBUG: Jogadores registrados: ${players.length}`); // LOG DEBUG
@@ -177,29 +180,31 @@ async function handleSortear(interaction, guild, user) {
     
     signups.delete(guild.id);
     await startAutoMatch(interaction, players);
+    activeSort = false
 }
 async function handleCapitao(interaction, guild, user) {
     const signup = signups.get(guild.id);
     if (!signup) return interaction.reply('❌ Nenhum sorteio em andamento!');
-    if (signup.initiator !== user.id) return interaction.reply('❌ Apenas quem iniciou o sorteio pode usar este comando!');
+    // if (signup.initiator !== user.id) return interaction.reply('❌ Apenas quem iniciou o sorteio pode usar este comando!');
     
     const players = Array.from(signup.players);
     if (players.length < 10) return interaction.reply('❌ Necessário pelo menos 10 jogadores para escolher capitães!');
     
     signups.delete(guild.id);
     await startCaptainSelection(interaction, players);
+    activeSort = false
 }
 
-async function handleFinalizar(interaction, guild, user) {
-    const match = activeMatches.get(guild.id);
-    if (!match) return interaction.reply('❌ Nenhuma partida ativa!');
+// async function handleFinalizar(interaction, guild, user) {
+//     const match = activeMatches.get(guild.id);
+//     if (!match) return interaction.reply('❌ Nenhuma partida ativa!');
 
-    const isAuthorized = user.id === match.initiator ||
-                       match.captains.includes(user.id);
-    if (!isAuthorized) return interaction.reply('❌ Apenas o iniciador ou capitães podem finalizar!');
+//     const isAuthorized = user.id === match.initiator ||
+//                        match.captains.includes(user.id);
+//     if (!isAuthorized) return interaction.reply('❌ Apenas o iniciador ou capitães podem finalizar!');
 
-    await finalizeMatch(interaction, match);
-}
+//     await finalizeMatch(interaction, match);
+// }
 
 async function startAutoMatch(interaction, players) {
     const shuffled = shuffleArray(players);
@@ -220,7 +225,7 @@ async function startCaptainSelection(interaction, players) {
         channel: interaction.channel
     };
 
-    activeMatches.set(interaction.guild.id, matchData);
+    // activeMatches.set(interaction.guild.id, matchData);
     showCaptainSelectionMenu(interaction.channel, matchData);
 }
 
@@ -274,7 +279,7 @@ async function startCaptainMode(channel, match) {
         messageHandler: null
     };
 
-    activeMatches.set(channel.guild.id, newMatch);
+    // activeMatches.set(channel.guild.id, newMatch);
     
     channel.send(
         `⚔ **Modo Capitães Ativado!**\n` +
@@ -284,16 +289,16 @@ async function startCaptainMode(channel, match) {
     nextPickStep(channel, channel.guild.id);
 }
 
-async function finalizeMatch(interaction, match) {
-    clearInterval(match.interval);
-    await clearRoles(interaction.guild, match.team1, match.team2, match.specs);
+// async function finalizeMatch(interaction, match) {
+//     clearInterval(match.interval);
+//     await clearRoles(interaction.guild, match.team1, match.team2, match.specs);
     
-    const historyEmbed = buildHistoryEmbed(match, interaction.options.getSubcommand());
-    await sendToHistory(interaction.guild, historyEmbed);
+//     const historyEmbed = buildHistoryEmbed(match, interaction.options.getSubcommand());
+//     await sendToHistory(interaction.guild, historyEmbed);
     
-    activeMatches.delete(interaction.guild.id);
-    await interaction.reply(`✅ Partida finalizada! Vencedor: Time ${interaction.options.getSubcommand()}`);
-}
+//     activeMatches.delete(interaction.guild.id);
+//     await interaction.reply(`✅ Partida finalizada! Vencedor: Time ${interaction.options.getSubcommand()}`);
+// }
 
 function shuffleArray(array) {
     for (let i = array.length - 1; i > 0; i--) {
@@ -325,7 +330,7 @@ async function setupMatch(interaction, team1, team2, specs, tipo) {
 
     const message = await interaction.channel.send({ embeds: [matchData.embed] });
     matchData.interval = setInterval(() => updateEmbed(message, matchData), 60000);
-    activeMatches.set(interaction.guild.id, matchData);
+    // activeMatches.set(interaction.guild.id, matchData);
 }
 
 async function assignRoles(guild, team1, team2, specs) {
@@ -422,8 +427,8 @@ async function updateEmbed(message, matchData) {
 }
 
 function nextPickStep(channel, guildId) {
-    const match = activeMatches.get(guildId);
-    if (!match) return;
+    // const match = activeMatches.get(guildId);
+    // if (!match) return;
 
     if (match.team1.length + match.team2.length >= 10 || match.availablePlayers.length === 0) {
         const specs = [...match.availablePlayers, ...match.specs];
