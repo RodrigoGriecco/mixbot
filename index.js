@@ -13,11 +13,6 @@ const client = new Client({
     ] 
 });
 
-const ROLES = {
-    AZUL: '1347287871593119905',
-    VERMELHO: '1347287919282622494',
-    SPEC: '1347288108680478780'
-};
 const HISTORY_CHANNEL_ID = '1347289406712713258';
 const maps = ["Dust2", "Mirage", "Inferno", "Overpass", "Nuke", "Vertigo", "Ancient", "Anubis", "Train", "Cache", "Cobble"];
 const activeMatches = new Map();
@@ -267,7 +262,6 @@ function splitTeams(players) {
 
 async function setupMatch(interaction, team1, team2, specs, tipo) {
     const chosenMap = maps[Math.floor(Math.random() * maps.length)];
-    await assignRoles(interaction.guild, team1, team2, specs);
     
     const matchData = {
         captains: [],
@@ -283,32 +277,6 @@ async function setupMatch(interaction, team1, team2, specs, tipo) {
     matchData.interval = setInterval(() => updateEmbed(message, matchData), 60000);
 }
 
-async function assignRoles(guild, team1, team2, specs) {
-    const processRole = async (userId, roleId) => {
-        try {
-            const member = await guild.members.fetch(userId);
-            await member.roles.remove([ROLES.AZUL, ROLES.VERMELHO, ROLES.SPEC]);
-            if (roleId) await member.roles.add(roleId);
-        } catch (error) {
-            console.error(`Erro em ${userId}:`, error.message);
-        }
-    };
-
-    await Promise.all([
-        ...team1.map(id => processRole(id, ROLES.AZUL)),
-        ...team2.map(id => processRole(id, ROLES.VERMELHO)),
-        ...specs.map(id => processRole(id, ROLES.SPEC))
-    ]);
-}
-
-async function clearRoles(guild, team1, team2, specs) {
-    const allPlayers = [...team1, ...team2, ...specs];
-    await Promise.all(allPlayers.map(id => 
-        guild.members.fetch(id)
-            .then(member => member.roles.remove([ROLES.AZUL, ROLES.VERMELHO, ROLES.SPEC]))
-            .catch(console.error)
-    ));
-}
 
 function createMatchEmbed(team1, team2, map, tipo) {
     return new EmbedBuilder()
@@ -322,16 +290,6 @@ function createMatchEmbed(team1, team2, map, tipo) {
             { name: '📝 Tipo', value: tipo, inline: true }
         )
         .setTimestamp();
-}
-
-function formatDuration(ms) {
-    const totalSeconds = Math.floor(ms / 1000);
-    const hours = Math.floor(totalSeconds / 3600);
-    const minutes = Math.floor((totalSeconds % 3600) / 60);
-    const seconds = totalSeconds % 60;
-    return [hours, minutes, seconds]
-        .map(v => v.toString().padStart(2, '0'))
-        .join(':');
 }
 
 async function updateEmbed(message, matchData) {
